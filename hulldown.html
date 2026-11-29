@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="How much of a distant ship, skyline or mountain hides behind Earth's curve, with refraction, zoom, and a globe vs. flat comparison.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Hull Down · Curvature Visibility Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: one big live viewport with its own toolbar, four primary dials beneath, a readout column beside it; every secondary setting lives in a bottom sheet */
+:root{
+  --bg:#E6EDF2; --panel:#F7F9FA; --panel-2:#EDF2F5; --line:#C8D4DC; --text:#14222E; --muted:#556877;
+  --accent:#9A5B00; --accent-ink:#FFFFFF; --hidden:#C9301F; --visible:#2E7D4F; --flat:#B07600;
+  --sky-top:#5E95C2; --sky-hz:#E8F0F3; --sea-hz:#93B9CC; --sea-deep:#244E6A; --tower:#1B2A37; --tower-hi:#3B5568;
+  --win:rgba(255,255,255,.16); --grid:rgba(255,255,255,.55); --sun:rgba(255,240,205,.85); --halo:rgba(255,255,255,.9); --label:#13212E;
+  --earth-1:#2F6F8F; --earth-2:#0F3550; --scrim:rgba(10,24,36,.35);
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A1622; --panel:#0F2131; --panel-2:#142A3D; --line:#1F374B; --text:#E4ECF2; --muted:#8FA5B6;
+  --accent:#F2A93B; --accent-ink:#1A1206; --hidden:#FF5C4D; --visible:#5CD08C; --flat:#FFD166;
+  --sky-top:#050E1A; --sky-hz:#4B6A84; --sea-hz:#24475F; --sea-deep:#040D16; --tower:#03080E; --tower-hi:#1A2C3B;
+  --win:rgba(242,169,59,.55); --grid:rgba(160,200,225,.28); --sun:rgba(242,169,59,.35); --halo:rgba(4,10,16,.85); --label:#F2F7FA;
+  --earth-1:#1B4A66; --earth-2:#061827; --scrim:rgba(0,0,0,.55); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A1622; --panel:#0F2131; --panel-2:#142A3D; --line:#1F374B; --text:#E4ECF2; --muted:#8FA5B6;
+  --accent:#F2A93B; --accent-ink:#1A1206; --hidden:#FF5C4D; --visible:#5CD08C; --flat:#FFD166;
+  --sky-top:#050E1A; --sky-hz:#4B6A84; --sea-hz:#24475F; --sea-deep:#040D16; --tower:#03080E; --tower-hi:#1A2C3B;
+  --win:rgba(242,169,59,.55); --grid:rgba(160,200,225,.28); --sun:rgba(242,169,59,.35); --halo:rgba(4,10,16,.85); --label:#F2F7FA;
+  --earth-1:#1B4A66; --earth-2:#061827; --scrim:rgba(0,0,0,.55); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;padding-inline:16px;padding-block:0 40px}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:10px;max-width:1240px;margin:0 auto;padding-block:12px;background:var(--bg)}
+.brand{flex:1;min-width:0;margin:0;font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand span{color:var(--accent)}
+.home{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;color:var(--muted);text-decoration:none;background:var(--panel)}
+.home:hover{color:var(--text)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none;background:var(--panel)}
+.seg button{border:0;background:transparent;color:var(--muted);padding:0 11px;height:32px;font-size:14px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--panel)}
+.primary{flex:none;height:34px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:6px}
+
+.app{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.col{display:grid;gap:20px;min-width:0}
+.col.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 62px)}
+.card{min-width:0}
+/* tablet & phone: one column, results right under the viewport */
+@media (max-width:980px){
+  .app{grid-template-columns:minmax(0,1fr);gap:14px}
+  .col,.col.side{display:contents}
+  .o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}
+}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+
+/* viewport */
+.view{overflow:hidden}
+.vtool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px}
+.stage{position:relative;background:var(--panel-2)}
+canvas{display:block;width:100%}
+.vfoot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 14px 12px;border-top:1px solid var(--line)}
+.vfoot .zoom{flex:1;min-width:200px;display:flex;align-items:center;gap:10px}
+.vfoot label,.lab{font-size:13px;color:var(--muted);white-space:nowrap}
+.vfoot b{font-weight:600;color:var(--text);min-width:5.5em;font-variant-numeric:tabular-nums}
+select{font:inherit;font-size:14px;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:8px;height:32px;padding:0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);padding:0 14px 12px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+/* dials */
+.dials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);overflow:hidden}
+@media (max-width:620px){.dials{grid-template-columns:minmax(0,1fr)}}
+.dial{background:var(--panel);padding:12px 16px 10px;display:grid;gap:4px}
+.dial-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dial-head label{font-size:13px;color:var(--muted)}
+.val{display:flex;align-items:baseline;gap:4px}
+.val input{width:7.2em;text-align:right;border:0;border-bottom:1px dashed var(--line);background:transparent;color:var(--text);font-family:var(--display);font-weight:600;font-size:24px;padding:0;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.val input::-webkit-outer-spin-button,.val input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.val input:focus{outline:none;border-bottom-color:var(--accent)}
+.val .u{font-size:13px;color:var(--muted);min-width:1.6em}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0}
+.mini{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 11px;font-size:13px;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.presets{display:flex;gap:8px;overflow-x:auto;padding:12px 14px;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.presets .chip{flex:none;padding:6px 13px;font-size:13.5px;color:var(--text)}
+
+/* readout */
+.hero{padding:16px}
+.hero h2{margin:0 0 10px;font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{font-family:var(--display);font-weight:700;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.big.h{color:var(--hidden)} .big.v{color:var(--visible)}
+.cap{font-size:13px;color:var(--muted);margin-top:3px}
+.meter{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 6px;background:var(--panel-2)}
+.meter .mh{background:var(--hidden)} .meter .mv{background:var(--visible)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.facts div{display:grid}
+.facts b{font-family:var(--display);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums}
+.facts span{font-size:12.5px;color:var(--muted)}
+
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:transparent;color:var(--muted);height:42px;font-weight:600;font-size:14px;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.list{padding:4px 16px 12px}
+.list .r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list .r:last-child{border-bottom:0}
+.list .r span:first-child{color:var(--muted)}
+.list .r span:last-child{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.star{color:var(--accent);font-weight:700}
+.foot{font-size:12.5px;color:var(--muted);padding:0 16px 14px;margin:0}
+
+details.math{padding:14px 16px}
+details.math summary{cursor:pointer;font-family:var(--display);font-weight:600;font-size:17px}
+.math p{margin:10px 0 0;font-size:14px;max-width:70ch}
+.math code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:var(--panel-2);padding:1px 5px;border-radius:4px}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;margin:0 auto;max-width:560px;max-height:86%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.28);transform:translateY(105%);transition:transform .25s ease;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}
+.sheet.on{transform:none;visibility:visible}
+@media (prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:10px 12px 0}
+.sheet-head .tabs{flex:1;border:0}
+.close{flex:none;height:36px;padding:0 10px;border:0;background:transparent;color:var(--accent);font-weight:600}
+.sheet-body{overflow:auto;padding:16px;border-top:1px solid var(--line)}
+.field{margin-bottom:14px}
+.field>label{display:block;font-size:14px;color:var(--muted);margin-bottom:5px}
+.inrow{display:flex;gap:8px;align-items:center}
+.inrow input[type=number],.field textarea{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-variant-numeric:tabular-nums}
+.inrow .u{font-size:13px;color:var(--muted);min-width:3.6em}
+.note{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.45}
+.btn{height:38px;padding:0 14px;border:1px solid var(--line);border-radius:9px;background:transparent;font-weight:600;font-size:14px}
+.btn.fill{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.field textarea{width:100%;height:64px;resize:vertical;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.conv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.conv div{background:var(--panel-2);border-radius:8px;padding:7px 9px;font-size:13.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.conv small{display:block;color:var(--muted);font-size:11.5px}
+.toast{font-size:13px;color:var(--visible);min-height:1.2em;margin-top:6px}
+html,body{overflow-x:clip}
+[hidden]{display:none!important}
+.bar{max-width:1320px}
+.dial-head{flex-wrap:wrap}
+.val input{width:5.4em}
+.sheet-head .tabs{overflow-x:auto;scrollbar-width:none}
+.sheet-head .tabs::-webkit-scrollbar{display:none}
+.sheet-head .tabs button{flex:1 0 auto;padding:0 8px}
+
+/* phone */
+@media (max-width:640px){
+  body{padding-inline:12px;font-size:15px}
+  .bar{padding-block:10px;gap:8px}
+  .brand{font-size:20px}
+  .brand .long{display:none}
+  .primary .t{display:none}
+  .primary{width:38px;padding:0;justify-content:center}
+  .vtool{padding:8px}
+  .vtool .seg{flex:1}
+  .vtool .seg button{flex:1;padding:0 6px}
+  .vfoot{padding:10px 12px 12px;gap:10px}
+  .vfoot .zoom{min-width:100%}
+  .vfoot .inrow{width:100%}.vfoot select{flex:1}
+  .legend{padding:0 12px 12px;font-size:12px}
+  .dial{padding:12px 14px 8px}
+  .val input{font-size:22px}
+  input[type=range]{height:30px}
+  .hero{padding:14px}
+  .big{font-size:30px}
+  .facts b{font-size:18px}
+  .list{padding:2px 14px 10px}
+  .list .r{font-size:13.5px}
+  .sheet{max-height:90%}
+  .sheet-body{padding:14px}
+  .conv{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="home" href="./" aria-label="All apps">←</a>
+  <h1 class="brand">Hull <span>Down</span></h1>
+  <div class="seg" role="group" aria-label="Units"><button type="button" id="u-metric">m</button><button type="button" id="u-imperial">ft</button></div>
+  <button type="button" class="primary" id="open-sheet" aria-haspopup="dialog">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 4h7.2a2 2 0 0 1 3.6 0H14v1.5h-1.2a2 2 0 0 1-3.6 0H2zm0 6.5h1.2a2 2 0 0 1 3.6 0H14V12H6.8a2 2 0 0 1-3.6 0H2z"/></svg><span class="t">More</span></button>
+</header>
+
+<div class="app">
+  <div class="col">
+    <section class="card view o1">
+      <div class="vtool">
+        <div class="seg" role="group" aria-label="Viewport"><button type="button" data-pane="cam">Camera</button><button type="button" data-pane="side">Side</button></div>
+        <div class="seg" role="group" aria-label="Earth model"><button type="button" data-view="globe">Globe</button><button type="button" data-view="both">Both</button><button type="button" data-view="flat">Flat</button></div>
+      </div>
+      <div class="stage"><canvas id="cv-view" aria-label="Simulated camera view"></canvas><canvas id="cv-side" aria-label="Cross-section diagram" hidden></canvas></div>
+      <div class="vfoot" id="cam-foot">
+        <div class="zoom"><label for="sl-f">Zoom</label><input type="range" id="sl-f" min="0" max="1000"><b id="zoom-read"></b></div>
+        <div class="inrow"><label for="aim">Aim at</label><select id="aim"><option value="eye">Eye level</option><option value="horizon">Horizon</option><option value="target">Target</option><option value="custom">Custom tilt</option></select></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="card o3" style="overflow:hidden">
+      <div class="dials" id="dials"></div>
+      <div class="presets" id="presets" aria-label="Example scenarios"></div>
+    </section>
+
+    <details class="card math o5">
+      <summary>How it's calculated</summary>
+      <p>Refraction is modeled by bending the earth instead of the light: R′ = R / (1 − k). Every globe value uses R′, so k = 0 gives pure geometry.</p>
+      <p>Horizon: dip γ = atan(√(h(2R′+h)) / R′), surface distance s<sub>H</sub> = R′γ, sight line d<sub>H</sub> = √(h(2R′+h)).</p>
+      <p>Hidden height at surface distance s: <code>β = s/R′ − γ</code>, <code>hh = R′(1/cos β − 1)</code> when β &gt; 0, otherwise nothing is hidden.</p>
+      <p>Target top angle: with θ = s/R′, <code>x = (R′+H) sin θ</code>, <code>y = (R′+H) cos θ − (R′+h)</code>, α = atan2(y, x). Flat plane: α = atan((H − h)/s).</p>
+      <p>Curvature drop from the tangent plane is R(1 − cos(s/R)). The famous 8 in/mi² is its small-angle approximation, and it is the wrong formula for hidden height.</p>
+      <p>Standard refraction: k = 503 · P/T² · (0.0343 + dT/dh), with ISA pressure and temperature at the observer's altitude. Left-right horizon values assume the camera is aimed at the horizon's center with a 36 × 24 mm frame.</p>
+    </details>
+  </div>
+
+  <aside class="col side">
+    <section class="card hero o2">
+      <h2>Behind the curve</h2>
+      <div class="split">
+        <div><div class="big h" id="k-hid"></div><div class="cap">hidden</div></div>
+        <div><div class="big v" id="k-vis"></div><div class="cap">visible</div></div>
+      </div>
+      <div class="meter" role="img" id="meter"><div class="mh" id="m-h"></div><div class="mv" id="m-v"></div></div>
+      <div class="cap" id="k-pct"></div>
+      <div class="facts">
+        <div><b id="k-hz"></b><span>horizon distance</span></div>
+        <div><b id="k-dip"></b><span>horizon dip</span></div>
+        <div><b id="k-ang"></b><span>target top, globe</span></div>
+        <div><b id="k-fe"></b><span>target top, flat</span></div>
+      </div>
+    </section>
+
+    <section class="card o4">
+      <div class="tabs" role="tablist" id="rtabs">
+        <button type="button" role="tab" data-rt="target">Target</button>
+        <button type="button" role="tab" data-rt="horizon">Horizon</button>
+        <button type="button" role="tab" data-rt="earth">Earth</button>
+      </div>
+      <div class="list" id="rlist"></div>
+      <p class="foot"><span class="star">*</span> Apparent value with refraction. Set k to 0 for the real geometry.</p>
+    </section>
+  </aside>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="More settings">
+  <div class="sheet-head">
+    <div class="tabs" role="tablist" id="stabs">
+      <button type="button" role="tab" data-st="target">Target</button>
+      <button type="button" role="tab" data-st="air">Air</button>
+      <button type="button" role="tab" data-st="camera">Camera</button>
+      <button type="button" role="tab" data-st="earth">Earth</button>
+      <button type="button" role="tab" data-st="tools">Tools</button>
+    </div>
+    <button type="button" class="close" id="close-sheet">Done</button>
+  </div>
+  <div class="sheet-body">
+    <div data-sp="target">
+      <div class="field"><label for="in-width">Target width</label><div class="inrow"><input id="in-width" type="number" step="any"><span class="u" data-u="s"></span></div></div>
+      <div class="field"><label for="in-side">Side position (left −, right +)</label><div class="inrow"><input id="in-side" type="number" step="any"><span class="u" data-u="b"></span></div>
+        <p class="note">Shifts the target sideways. Globe values use the straight-line surface distance from distance and side position.</p></div>
+    </div>
+    <div data-sp="air">
+      <div class="field"><label for="in-P">Pressure</label><div class="inrow"><input id="in-P" type="number" step="any"><span class="u">mbar</span></div></div>
+      <div class="field"><label for="in-T">Temperature</label><div class="inrow"><input id="in-T" type="number" step="any"><span class="u">°C</span></div></div>
+      <div class="field"><label for="in-L">Temperature gradient</label><div class="inrow"><input id="in-L" type="number" step="any"><span class="u">°C/100 m</span></div>
+        <p class="note">Editing these recomputes k. Standard lapse is −0.65 °C per 100 m (k ≈ 0.17 at sea level). Warm air over cold water, a positive gradient, pushes k up fast.</p></div>
+      <button type="button" class="btn" id="std2">Use standard atmosphere for observer height</button>
+    </div>
+    <div data-sp="camera">
+      <div class="field"><label for="in-f">Focal length (35 mm equivalent)</label><div class="inrow"><input id="in-f" type="number" step="any"><span class="u">mm</span></div></div>
+      <div class="field"><label for="in-fov">Diagonal field of view</label><div class="inrow"><input id="in-fov" type="number" step="any"><span class="u">°</span></div><p class="note" id="hfov"></p></div>
+      <div class="field"><label for="in-tilt">Camera tilt (+ up)</label><div class="inrow"><input id="in-tilt" type="number" step="0.001"><span class="u">°</span></div><p class="note">Typing a tilt switches Aim to Custom.</p></div>
+    </div>
+    <div data-sp="earth">
+      <div class="field"><label for="in-R">Earth radius</label><div class="inrow"><input id="in-R" type="number" step="any"><span class="u" data-u="b"></span></div></div>
+      <div class="field"><label for="in-grid">Grid spacing (0 = auto)</label><div class="inrow"><input id="in-grid" type="number" step="any" min="0"><span class="u" data-u="b"></span></div></div>
+    </div>
+    <div data-sp="tools">
+      <div class="field"><label for="code">Settings code</label><textarea id="code" placeholder="Paste a settings code, then Load"></textarea>
+        <div class="inrow" style="margin-top:8px"><button type="button" class="btn fill" id="exp">Copy code</button><button type="button" class="btn" id="imp">Load</button><button type="button" class="btn" id="reset">Reset all</button></div>
+        <div class="toast" id="toast"></div></div>
+      <div class="field"><label for="cv-v">Length converter</label><div class="inrow"><input id="cv-v" type="number" step="any" value="1"><select id="cv-u" aria-label="Unit"><option value="1">m</option><option value="1000">km</option><option value="0.3048">ft</option><option value="1609.344" selected>mi</option><option value="1852">nmi</option><option value="0.0254">in</option></select></div>
+        <div class="conv" id="cv-out"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const D2R=Math.PI/180, R2D=180/Math.PI, DIAG=43.2665;
+const UNITS={metric:{s:['m',1],b:['km',1000]},imperial:{s:['ft',0.3048],b:['mi',1609.344]}};
+const DEF={units:'metric',h:2,dist:15000,size:40,side:0,width:180,k:0.17,f:400,R:6371000,grid:0,aim:'horizon',tilt:0,view:'both',P:1013.25,T:15,dTdh:-0.0065,pane:'cam',rt:'target',st:'target'};
+const PRESETS=[
+  ['ship','Ship hull-down',{h:2,dist:15000,size:40,side:0,width:180,k:0.17,f:400,aim:'horizon'}],
+  ['chicago','Chicago from Grand Mere',{h:3,dist:93000,size:442,side:0,width:2500,k:0.17,f:600,aim:'horizon'}],
+  ['torso','Turning Torso',{h:2,dist:40000,size:190,side:0,width:40,k:0.17,f:600,aim:'horizon'}],
+  ['canigou','Canigou from Marseille',{h:150,dist:263000,size:2784,side:0,width:20000,k:0.2,f:600,aim:'horizon'}],
+  ['plane','Airliner at cruise',{h:11000,dist:300000,size:0,side:0,width:1000,k:0.08,f:24,aim:'horizon'}],
+  ['balloon','Balloon, 35 km',{h:35000,dist:500000,size:0,side:0,width:1000,k:0.02,f:18,aim:'horizon'}]
+];
+const DIALS=[
+  {key:'h',label:'Observer height',u:'s',min:0.05,max:100000,log:true},
+  {key:'dist',label:'Target distance',u:'b',min:10,max:2000000,log:true},
+  {key:'size',label:'Target height',u:'s',min:0.1,max:10000,log:true},
+  {key:'k',label:'Refraction k',min:-1,max:0.9,log:false},
+];
+let S=load()||{...DEF}, stdMode=false;
+function load(){try{const v=JSON.parse(localStorage.getItem('curv-lab'));return v&&typeof v.h==='number'?{...DEF,...v}:null}catch(e){return null}}
+function save(){try{localStorage.setItem('curv-lab',JSON.stringify(S))}catch(e){}}
+const uf=u=>u?UNITS[S.units][u][1]:1, un=u=>u?UNITS[S.units][u][0]:'';
+function round(x){const a=Math.abs(x);if(a===0)return 0;const m=Math.pow(10,Math.floor(Math.log10(a))-2);return Math.round(x/m)*m}
+function fmtIn(x){if(!isFinite(x))return '';const a=Math.abs(x);return String(+x.toPrecision(a>=1?6:4))}
+function sliderPos(f,v){if(f.log){v=Math.max(f.min,Math.min(f.max,v));return 1000*Math.log(v/f.min)/Math.log(f.max/f.min)}return 1000*(v-f.min)/(f.max-f.min)}
+
+/* ---------- dials ---------- */
+DIALS.forEach(f=>{
+  const d=document.createElement('div');d.className='dial';
+  const extra=f.key==='k'?`<div class="mini"><button type="button" class="chip" id="std">Standard</button><button type="button" class="chip" id="k0">None</button></div>`:'';
+  d.innerHTML=`<div class="dial-head"><label for="in-${f.key}">${f.label}</label><div class="val"><input id="in-${f.key}" type="number" step="any" inputmode="decimal"><span class="u" ${f.u?`data-u="${f.u}"`:''}></span></div></div>
+    <input type="range" id="sl-${f.key}" min="0" max="1000" aria-label="${f.label}">${extra}`;
+  $('#dials').appendChild(d);
+  const inp=d.querySelector('input[type=number]'), sl=d.querySelector('input[type=range]');
+  inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(!isFinite(v))return;
+    if(f.key==='k'){stdMode=false;S.k=Math.min(.999,v)}else{S[f.key]=v*uf(f.u);if(f.key==='h')maybeStd()}update(inp)});
+  sl.addEventListener('input',()=>{const p=sl.value/1000;let v=f.log?f.min*Math.pow(f.max/f.min,p):f.min+(f.max-f.min)*p;
+    if(f.key==='k'){stdMode=false;S.k=Math.round(v*1000)/1000}else{S[f.key]=round(v/uf(f.u))*uf(f.u);if(f.key==='h')maybeStd()}update(sl)});
+});
+PRESETS.forEach(([id,name,p])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=name;b.onclick=()=>{stdMode=false;Object.assign(S,p);update()};$('#presets').appendChild(b)});
+
+function isa(h){const hh=Math.min(Math.max(h,0),11000);return{T:15-0.0065*hh,P:1013.25*Math.pow(1-2.25577e-5*hh,5.25588)}}
+function kFromAtm(){const TK=S.T+273.15;return 503*S.P/(TK*TK)*(0.0343+S.dTdh)}
+function maybeStd(){if(stdMode){const a=isa(S.h);S.P=a.P;S.T=a.T;S.dTdh=-0.0065;S.k=kFromAtm()}}
+$('#std').onclick=()=>{stdMode=true;maybeStd();update()};
+$('#std2').onclick=()=>{stdMode=true;maybeStd();update()};
+$('#k0').onclick=()=>{stdMode=false;S.k=0;update()};
+[['P',1],['T',1],['L',0.01]].forEach(([id,m])=>{$('#in-'+id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(!isFinite(v))return;stdMode=false;if(id==='L')S.dTdh=v*m;else S[id]=v;S.k=Math.min(.999,kFromAtm());update(e.target)})});
+
+const fovOf=f=>2*Math.atan(DIAG/(2*f)), hfovOf=f=>2*Math.atan(36/(2*f));
+$('#in-f').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0){S.f=v;update(e.target)}});
+$('#sl-f').addEventListener('input',e=>{S.f=round(4*Math.pow(3000/4,e.target.value/1000));update(e.target)});
+$('#in-fov').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0&&v<179){S.f=DIAG/(2*Math.tan(v*D2R/2));update(e.target)}});
+$('#aim').onchange=e=>{S.aim=e.target.value;update()};
+$('#in-tilt').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isFinite(v)){S.tilt=v;S.aim='custom';update(e.target)}});
+[['width','s',0],['side','b',1]].forEach(([k,u,neg])=>$('#in-'+k).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&(neg||v>0)){S[k]=v*uf(u);update(e.target)}}));
+$('#in-R').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>0){S.R=v*uf('b');update(e.target)}});
+$('#in-grid').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>=0){S.grid=v*uf('b');update(e.target)}});
+$('#u-metric').onclick=()=>{S.units='metric';update()};
+$('#u-imperial').onclick=()=>{S.units='imperial';update()};
+$$('[data-view]').forEach(b=>b.onclick=()=>{S.view=b.dataset.view;update()});
+$$('[data-pane]').forEach(b=>b.onclick=()=>{S.pane=b.dataset.pane;update()});
+$$('[data-rt]').forEach(b=>b.onclick=()=>{S.rt=b.dataset.rt;update()});
+$$('[data-st]').forEach(b=>b.onclick=()=>{S.st=b.dataset.st;update()});
+function sheet(on){$('#sheet').classList.toggle('on',on);$('#scrim').classList.toggle('on',on);if(on)setTimeout(()=>$('#close-sheet').focus(),50)}
+$('#open-sheet').onclick=()=>sheet(true);$('#close-sheet').onclick=()=>sheet(false);$('#scrim').onclick=()=>sheet(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')sheet(false)});
+$('#reset').onclick=()=>{S={...DEF,units:S.units,st:'tools'};stdMode=false;update();toast('Reset to defaults')};
+$('#exp').onclick=()=>{const c=btoa(JSON.stringify(S));const ta=$('#code');ta.value=c;
+  const fb=()=>{ta.select();toast('Select the code above and copy it')};
+  try{navigator.clipboard.writeText(c).then(()=>toast('Code copied'),fb)}catch(e){fb()}};
+$('#imp').onclick=()=>{try{const v=JSON.parse(atob($('#code').value.trim()));if(typeof v.h!=='number')throw 0;S={...DEF,...v};stdMode=false;update();toast('Settings loaded')}catch(e){toast('That code is not valid. Copy a fresh one with Copy code.')}};
+function toast(t){$('#toast').textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$('#toast').textContent='',3500)}
+function conv(){const v=parseFloat($('#cv-v').value)*parseFloat($('#cv-u').value);const o=[['m',1],['km',1000],['ft',.3048],['mi',1609.344],['nmi',1852],['in',.0254]];
+  $('#cv-out').innerHTML=isFinite(v)?o.map(([n,f])=>`<div>${fmtIn(v/f)}<small>${n}</small></div>`).join(''):''}
+$('#cv-v').oninput=conv;$('#cv-u').onchange=conv;
+
+/* ---------- physics ---------- */
+const sin2h=x=>{const s=Math.sin(x/2);return 2*s*s}; // 1 - cos x
+function geo(Rr,h,H,s){
+  const dH=Math.sqrt(h*(2*Rr+h)), gam=Math.atan2(dH,Rr), sH=Rr*gam;
+  const th=s/Rr, beta=th-gam;
+  let hh=0; if(beta>0) hh=beta>=Math.PI/2?Infinity:Rr*sin2h(beta)/Math.cos(beta);
+  const r=Rr+H, x=r*Math.sin(th), y=(H-h)-r*sin2h(th);
+  const alpha=Math.atan2(y,x), dTop=Math.hypot(x,y);
+  const Px=0,Py=Rr+h,Tx=x,Ty=Rr+h+y, vx=Tx-Px, vy=Ty-Py, L2=vx*vx+vy*vy;
+  let t=L2>0?-(Px*vx+Py*vy)/L2:0; t=Math.max(0,Math.min(1,t));
+  const clear=Math.hypot(Px+t*vx,Py+t*vy)-Rr;
+  return {dH,gam,sH,hh,alpha,dTop,clear,drop:Rr*sin2h(th),hDrop:Rr*h/(Rr+h),eyeLvl:dH*Math.cos(gam)};
+}
+function calc(){
+  const R=S.R, k=Math.min(S.k,.999), Rp=R/(1-k), h=Math.max(S.h,0), H=Math.max(S.size,0);
+  const s=Math.max(Math.hypot(S.dist,S.side),1e-6);
+  const g=geo(R,h,H,s), a=geo(Rp,h,H,s);
+  const hid=Math.min(a.hh,H), vis=Math.max(0,H-hid);
+  const feAlpha=Math.atan2(H-h,s);
+  const refrT=a.alpha-g.alpha, refrH=g.gam-a.gam;
+  const lift=g.dTop*(Math.tan(a.alpha)-Math.tan(g.alpha));
+  const liftRel=lift-g.dTop*(Math.tan(-a.gam)-Math.tan(-g.gam));
+  const hf=hfovOf(S.f), tt=Math.tan(hf/2), d=a.gam, cd=Math.cos(d), sd=Math.sin(d);
+  const F=p=>cd*Math.sin(p)-tt*(cd*cd*Math.cos(p)+sd*sd);
+  let lo=0,hi=Math.PI,psi=null; if(F(hi)>0){for(let i=0;i<60;i++){const m=(lo+hi)/2;F(m)>0?hi=m:lo=m}psi=(lo+hi)/2}
+  let lrW=NaN,lrA=NaN,lrD=NaN;
+  if(psi!==null){const yp=cd*cd*Math.cos(psi)+sd*sd, zp=sd*cd*(Math.cos(psi)-1);lrW=2*a.dH*cd*Math.sin(psi);lrA=Math.atan(-zp/yp);lrD=a.dH*Math.tan(lrA)}
+  const frameW=2*a.dH*Math.tan(hf/2), mi=s/1609.344;
+  return {R,Rp,k,h,H,s,g,a,hid,vis,feAlpha,refrT,refrH,lift,liftRel,lrW,lrA,lrD,frameW,hf,
+    tilt:s/R,sag:2*R*Math.sin(s/(4*R))**2,dropG:g.drop,dropA:a.drop,approx8:8*mi*mi*0.0254,
+    ang:Math.atan(H/s),visAng:Math.atan(vis/s),hidAng:Math.atan(hid/s)};
+}
+
+/* ---------- formatting ---------- */
+function num(x){const a=Math.abs(x);if(a===0)return '0';if(a>=1e5)return Math.round(x).toLocaleString();if(a>=100)return x.toFixed(1);if(a>=1)return x.toFixed(2);if(a>=1e-4)return x.toPrecision(3);return x.toExponential(2)}
+function fL(m){if(!isFinite(m))return '—';const a=Math.abs(m);
+  if(S.units==='metric')return a>=10000?num(m/1000)+' km':num(m)+' m';
+  const ft=m/.3048;return Math.abs(ft)>=10560?num(m/1609.344)+' mi':num(ft)+' ft'}
+function fA(r){return isFinite(r)?(r*R2D).toFixed(4)+'°':'—'}
+function fAs(r){return isFinite(r)?(r*R2D).toFixed(3)+'°':'—'}
+
+/* ---------- update ---------- */
+function setv(sel,v,src){const e=$(sel);if(e&&e!==src)e.value=v}
+function update(src){
+  const c=calc(); save();
+  DIALS.forEach(f=>{setv('#in-'+f.key,f.key==='k'?+S.k.toFixed(4):fmtIn(S[f.key]/uf(f.u)),src);setv('#sl-'+f.key,sliderPos(f,S[f.key]),src)});
+  $$('[data-u]').forEach(e=>e.textContent=un(e.dataset.u));
+  $('#std').setAttribute('aria-pressed',stdMode);$('#k0').setAttribute('aria-pressed',S.k===0);
+  setv('#in-width',fmtIn(S.width/uf('s')),src);setv('#in-side',fmtIn(S.side/uf('b')),src);
+  setv('#in-P',+S.P.toFixed(2),src);setv('#in-T',+S.T.toFixed(2),src);setv('#in-L',+(S.dTdh*100).toFixed(3),src);
+  setv('#in-f',fmtIn(+S.f.toFixed(1)),src);setv('#sl-f',1000*Math.log(S.f/4)/Math.log(3000/4),src);setv('#in-fov',(fovOf(S.f)*R2D).toFixed(3),src);
+  $('#zoom-read').textContent=`${Math.round(S.f)} mm`;
+  $('#hfov').textContent=`Horizontal FOV ${(c.hf*R2D).toFixed(3)}° on a 3:2 frame.`;
+  $('#aim').value=S.aim;
+  setv('#in-R',fmtIn(S.R/uf('b')),src);setv('#in-grid',fmtIn(S.grid/uf('b')),src);
+  $('#u-metric').setAttribute('aria-pressed',S.units==='metric');$('#u-imperial').setAttribute('aria-pressed',S.units==='imperial');
+  $$('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  $$('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pane===S.pane));
+  $$('[data-rt]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rt===S.rt));
+  $$('[data-st]').forEach(b=>b.setAttribute('aria-selected',b.dataset.st===S.st));
+  $$('[data-sp]').forEach(p=>p.hidden=p.dataset.sp!==S.st);
+  $('#cv-view').hidden=S.pane!=='cam';$('#cv-side').hidden=S.pane!=='side';$('#cam-foot').hidden=S.pane!=='cam';
+
+  // hero
+  $('#k-hid').textContent=fL(c.hid);$('#k-vis').textContent=fL(c.vis);
+  const pct=c.H>0?c.hid/c.H*100:0;
+  $('#m-h').style.width=pct+'%';$('#m-v').style.width=(c.H>0?100-pct:0)+'%';
+  $('#meter').setAttribute('aria-label',`${pct.toFixed(1)} percent hidden`);
+  $('#k-pct').textContent=c.H>0?(pct>=99.95?'Fully below the horizon':pct===0?'Fully visible, nothing hidden':`${pct.toFixed(1)}% of the target is hidden`):'Set a target height to compare';
+  $('#k-hz').textContent=fL(c.a.sH);$('#k-dip').textContent=fAs(c.a.gam);
+  $('#k-ang').textContent=fAs(c.a.alpha);$('#k-fe').textContent=fAs(c.feAlpha);
+
+  const T={
+    target:[['Visible',fL(c.vis),1],['Hidden',fL(c.hid),1],['Angular size',fA(c.ang)],['Visible angle',fA(c.visAng),1],['Hidden angle',fA(c.hidAng),1],
+      ['Drop from tangent plane',fL(c.dropG)],['Refraction angle',fA(c.refrT)],['Lift, absolute',fL(c.lift)],['Lift, relative to horizon',fL(c.liftRel)],
+      ['Top angle, globe',fA(c.a.alpha),1],['Top angle, flat',fA(c.feAlpha)],['Zenith angle, globe',fA(Math.PI/2-c.a.alpha),1],
+      ['Tilt',fA(c.tilt)],['Sagitta (bulge)',fL(c.sag)],['Sight-line clearing',fL(c.g.clear)],['Refracted clearing',fL(c.a.clear),1],['Surface distance used',fL(c.s)]],
+    horizon:[['Dip angle',fA(c.a.gam),1],['Refraction angle',fA(c.refrH)],['Distance on surface',fL(c.a.sH),1],['Distance from eye',fL(c.a.dH),1],
+      ['Distance on eye level',fL(c.a.eyeLvl),1],['Drop',fL(c.a.hDrop),1],['Drop from eye level',fL(c.a.hDrop+c.h),1],
+      ['Left-right width',fL(c.lrW),1],['Frame width at horizon',fL(c.frameW),1],['Left-right drop',fL(c.lrD),1],['Left-right drop angle',fA(c.lrA),1]],
+    earth:[['Radius',fL(c.R)],['Apparent radius R′',c.k>=.999?'∞':fL(c.Rp),1],['Curvature drop at target',fL(c.dropG)],
+      ['Apparent curvature drop',fL(c.dropA),1],['8 in/mi² approximation',fL(c.approx8)],['Grid spacing',fL(gridStep(c))]]
+  };
+  $('#rlist').innerHTML=T[S.rt].map(([l,v,st])=>`<div class="r"><span>${l}${st?' <span class="star">*</span>':''}</span><span>${v}</span></div>`).join('');
+
+  const lg=S.pane==='cam'
+    ?[['--tower','Visible target'],['--hidden','Hidden part (seen through the earth)'],S.view==='both'?['--flat','Flat-plane position']:null]
+    :[['--visible','Visible'],['--hidden','Hidden'],['--accent','Sight line grazing the horizon'],S.view!=='globe'?['--flat','Flat plane']:null];
+  $('#legend').innerHTML=lg.filter(Boolean).map(([v,t])=>`<span><i style="background:var(${v})"></i>${t}</span>`).join('')+(S.pane==='side'?`<span id="exag"></span>`:'');
+  if(S.pane==='cam')drawView(c);else drawSide(c);
+}
+
+/* ---------- drawing ---------- */
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function sizeCanvas(cv,ratio){const w=cv.parentElement.clientWidth, dpr=window.devicePixelRatio||1;
+  const hpx=Math.round(w/ratio);cv.style.height=hpx+'px';cv.width=Math.round(w*dpr);cv.height=Math.round(hpx*dpr);const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);return{x,W:w,H:hpx}}
+function niceStep(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const m=v/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+function gridStep(c){if(S.grid>0)return S.grid;const range=S.view==='flat'?Math.max(S.dist*1.5,c.a.sH):c.a.sH;return niceStep(Math.max(range,1)/14)}
+function pill(g,text,x,y,color,align){g.font='600 12px Barlow, system-ui, sans-serif';const w=g.measureText(text).width+14;
+  let px=align==='right'?x-w:align==='center'?x-w/2:x;px=Math.max(6,Math.min(px,g.canvas.clientWidth-w-6));
+  g.fillStyle=css('--halo');g.beginPath();g.roundRect(px,y-10,w,20,10);g.fill();
+  g.fillStyle=color||css('--label');g.fillText(text,px+7,y+4)}
+
+function makeCam(flat,Rr,h,tau,F,cx,cy){
+  const ct=Math.cos(tau),st=Math.sin(tau);
+  return (a,b,H)=>{let x,y,z;
+    if(flat){x=b;y=a;z=H-h}else{const s=Math.hypot(a,b),ps=Math.atan2(b,a),th=s/Rr,r=Rr+H,sn=Math.sin(th);x=r*sn*Math.sin(ps);y=r*sn*Math.cos(ps);z=(H-h)-r*sin2h(th)}
+    const yp=y*ct+z*st, zp=-y*st+z*ct; return{x:cx+F*x/yp,y:cy-F*zp/yp,ok:yp>1e-9}};
+}
+
+function drawView(c){
+  const cv=$('#cv-view'), {x:g,W,H}=sizeCanvas(cv,W0()>900?1.78:W0()>620?1.55:1.15);
+  function W0(){return cv.parentElement.clientWidth}
+  const F=(W/2)/Math.tan(c.hf/2), cx=W/2, cy=H/2, flat=S.view==='flat';
+  const Rr=c.k>=.999?1e15:c.Rp;
+  let tau=0;
+  if(S.aim==='horizon')tau=flat?0:-c.a.gam;
+  else if(S.aim==='target'){const top=flat?c.feAlpha:c.a.alpha;const base=flat?Math.atan2(-c.h,c.s):geo(Rr,c.h,c.hid,c.s).alpha;tau=(top+base)/2}
+  else if(S.aim==='custom')tau=S.tilt*D2R;
+  if(S.aim!=='custom'&&document.activeElement!==$('#in-tilt'))$('#in-tilt').value=(tau*R2D).toFixed(4);
+  const cam=makeCam(flat,Rr,c.h,tau,F,cx,cy), fcam=makeCam(true,Rr,c.h,tau,F,cx,cy);
+  const ey=cy+F*Math.tan(tau);
+
+  // horizon curve
+  let hz=[];
+  if(flat){hz=[{x:-10,y:ey},{x:W+10,y:ey}]}
+  else{const sH=c.a.sH;for(let i=0;i<=600;i++){const p=(-89.5+179*i/600)*D2R;const q=cam(sH*Math.cos(p),sH*Math.sin(p),0);if(q.ok&&isFinite(q.y))hz.push({x:Math.max(-1e6,Math.min(1e6,q.x)),y:Math.max(-1e6,Math.min(1e6,q.y))})}}
+  const hzC=hz.length?hz.reduce((m,p)=>Math.abs(p.x-cx)<Math.abs(m.x-cx)?p:m).y:H*2;
+  const hy=Math.max(-H,Math.min(2*H,hzC));
+
+  // sky
+  const sky=g.createLinearGradient(0,Math.min(0,hy-H),0,Math.max(hy,1));sky.addColorStop(0,css('--sky-top'));sky.addColorStop(1,css('--sky-hz'));
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  const sun=g.createRadialGradient(W*.78,hy-H*.18,0,W*.78,hy-H*.18,W*.45);sun.addColorStop(0,css('--sun'));sun.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=sun;g.fillRect(0,0,W,H);
+  // sea
+  const sea=g.createLinearGradient(0,hy,0,Math.max(hy+H*.9,H));sea.addColorStop(0,css('--sea-hz'));sea.addColorStop(1,css('--sea-deep'));g.fillStyle=sea;
+  if(hz.length){g.beginPath();g.moveTo(Math.min(hz[0].x,0)-10,H+10);hz.forEach(p=>g.lineTo(p.x,p.y));g.lineTo(Math.max(hz[hz.length-1].x,W)+10,H+10);g.closePath();g.fill()}
+  // grid, fading with distance
+  const step=gridStep(c), maxR=flat?Math.max(S.dist*2,step*20):c.a.sH, n=Math.min(Math.floor(maxR/step),300);
+  const gridC=css('--grid');g.strokeStyle=gridC;g.lineWidth=1;
+  const line=pts=>{g.beginPath();let on=false;pts.forEach(p=>{if(!p.ok||!isFinite(p.x)||Math.abs(p.y)>1e5){on=false;return}on?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);on=true});g.stroke()};
+  for(let i=1;i<=n;i++){const a=i*step,pts=[];const bm=Math.sqrt(Math.max(maxR*maxR-a*a,0));for(let j=-40;j<=40;j++)pts.push(cam(a,bm*j/40,0));g.globalAlpha=.25+.75*(1-i/(n+1));line(pts)}
+  g.globalAlpha=.6;
+  for(let m=-n;m<=n;m++){const b=m*step;if(Math.abs(b)>maxR)continue;const am=Math.sqrt(maxR*maxR-b*b),pts=[];for(let j=0;j<=40;j++)pts.push(cam(Math.max(am*j/40,1e-3),b,0));line(pts)}
+  g.globalAlpha=1;
+  // haze band at the horizon
+  const hb=g.createLinearGradient(0,hy-H*.06,0,hy+H*.05);hb.addColorStop(0,'rgba(0,0,0,0)');hb.addColorStop(.55,css('--sky-hz'));hb.addColorStop(1,'rgba(0,0,0,0)');
+  g.globalAlpha=.55;g.fillStyle=hb;g.fillRect(0,hy-H*.06,W,H*.11);g.globalAlpha=1;
+  if(hz.length){g.strokeStyle=css('--sky-hz');g.lineWidth=1.2;g.beginPath();hz.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke()}
+
+  // target
+  const tw=S.width/2, A=S.dist, B=S.side;
+  const quad=(cm,h0,h1)=>[cm(A,B-tw,h0),cm(A,B+tw,h0),cm(A,B+tw,h1),cm(A,B-tw,h1)];
+  const poly=q=>{if(q.some(p=>!p.ok||!isFinite(p.x)))return false;g.beginPath();q.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.closePath();return true};
+  if(c.H>0){
+    const hb0=flat?0:c.hid;
+    if(!flat&&c.hid>0){const q=quad(cam,0,Math.min(c.hid,c.H));
+      g.save();if(poly(q)){g.clip();g.strokeStyle=css('--hidden');g.globalAlpha=.5;g.lineWidth=1;const xs=q.map(p=>p.x),ys=q.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+        for(let x=x0-(y1-y0);x<x1;x+=5){g.beginPath();g.moveTo(x,y1);g.lineTo(x+(y1-y0),y0);g.stroke()}}g.restore();
+      g.strokeStyle=css('--hidden');g.setLineDash([4,3]);g.lineWidth=1.2;if(poly(q))g.stroke();g.setLineDash([])}
+    if(c.H-hb0>0){const q=quad(cam,hb0,c.H);
+      if(poly(q)){const fade=Math.max(.45,Math.exp(-c.s/250000));const ys=q.map(p=>p.y);
+        const tg=g.createLinearGradient(0,Math.min(...ys),0,Math.max(...ys));tg.addColorStop(0,css('--tower-hi'));tg.addColorStop(1,css('--tower'));
+        g.globalAlpha=fade;g.fillStyle=tg;g.fill();g.globalAlpha=1;
+        g.save();g.clip();g.strokeStyle=css('--win');g.lineWidth=1;
+        for(let i=1;i<14;i++){const hh=c.H*i/14;if(hh<=hb0)continue;const l=[cam(A,B-tw,hh),cam(A,B+tw,hh)];if(l.every(p=>p.ok)){g.beginPath();g.moveTo(l[0].x,l[0].y);g.lineTo(l[1].x,l[1].y);g.stroke()}}
+        g.restore()}}
+    if(S.view==='both'){g.strokeStyle=css('--flat');g.lineWidth=1.8;g.setLineDash([6,4]);if(poly(quad(fcam,0,c.H)))g.stroke();g.setLineDash([]);g.lineWidth=1}
+  }
+  // eye level
+  g.setLineDash([2,5]);g.strokeStyle=css('--label');g.globalAlpha=.55;g.lineWidth=1;g.beginPath();g.moveTo(0,ey);g.lineTo(W,ey);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  if(ey>8&&ey<H-8)pill(g,S.view==='both'?'eye level · flat horizon':'eye level',10,ey,null);
+  if(!flat&&hy>8&&hy<H-8&&Math.abs(hy-ey)>22)pill(g,'horizon '+fL(c.a.sH),10,hy,null);
+  // HUD
+  pill(g,`${flat?'Flat':'Globe'} · k ${(+S.k).toFixed(3)} · tilt ${(tau*R2D).toFixed(3)}°`,W-10,22,null,'right');
+}
+
+function drawSide(c){
+  const cv=$('#cv-side'),{x:g,W,H}=sizeCanvas(cv,cv.parentElement.clientWidth>900?2.4:cv.parentElement.clientWidth>620?2:1.2);
+  const Rr=c.k>=.999?1e15:c.Rp, pad=34;
+  const span=Math.max(c.s,c.a.sH,1)*1.08, thMax=span/Rr;
+  const P=(th,z,R0=Rr)=>({X:(R0+z)*Math.sin(th),Y:z-(R0+z)*sin2h(th)});
+  const thT=c.s/Rr, top=P(thT,c.H), endY=P(thMax,0).Y, endYg=P(span/c.R,0,c.R).Y;
+  const ymax=Math.max(c.h,top.Y,c.H,1e-6), ymin=Math.min(endY,endYg,0);
+  const kx=(W-2*pad)/P(thMax,0).X, ky=(H-2*pad-10)/(ymax-ymin||1);
+  const y0=pad+12+ymax*ky, M=p=>({x:pad+p.X*kx,y:y0-p.Y*ky});
+  const ex=$('#exag');if(ex)ex.textContent=`Vertical scale exaggerated ×${num(ky/kx)}`;
+  const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,css('--sky-top'));sky.addColorStop(1,css('--sky-hz'));g.fillStyle=sky;g.fillRect(0,0,W,H);
+  // earth body
+  g.beginPath();for(let i=0;i<=240;i++){const q=M(P(thMax*i/240,0));i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}
+  g.lineTo(W+10,H+10);g.lineTo(-10,H+10);g.lineTo(-10,y0);g.lineTo(pad,y0);g.closePath();
+  const eg=g.createLinearGradient(0,y0,0,H);eg.addColorStop(0,css('--earth-1'));eg.addColorStop(1,css('--earth-2'));g.fillStyle=eg;g.fill();
+  g.strokeStyle=css('--sea-hz');g.lineWidth=2;g.beginPath();for(let i=0;i<=240;i++){const q=M(P(thMax*i/240,0));i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}g.stroke();
+  if(Math.abs(c.k)>1e-6){g.beginPath();for(let i=0;i<=240;i++){const q=M(P(span/c.R*i/240,0,c.R));i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}g.setLineDash([4,4]);g.strokeStyle=css('--label');g.globalAlpha=.45;g.lineWidth=1;g.stroke();g.setLineDash([]);g.globalAlpha=1}
+  if(S.view!=='globe'){g.strokeStyle=css('--flat');g.setLineDash([6,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(pad,y0);g.lineTo(W-pad,y0);g.stroke();g.setLineDash([])}
+  const eye=M({X:0,Y:c.h});
+  g.setLineDash([2,5]);g.strokeStyle=css('--label');g.globalAlpha=.5;g.lineWidth=1;g.beginPath();g.moveTo(eye.x,eye.y);g.lineTo(W-pad,eye.y);g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  // grazing sight line
+  const hzP=P(c.a.gam,0), hzS=M(hzP), dx=hzP.X, dy=hzP.Y-c.h, ext=Math.max(P(thT,0).X,hzP.X)*1.04/(dx||1), far=M({X:dx*ext,Y:c.h+dy*ext});
+  g.strokeStyle=css('--accent');g.lineWidth=1.6;g.beginPath();g.moveTo(eye.x,eye.y);g.lineTo(far.x,far.y);g.stroke();
+  g.fillStyle=css('--accent');g.beginPath();g.arc(hzS.x,hzS.y,4,0,7);g.fill();
+  // observer
+  g.strokeStyle=css('--label');g.lineWidth=2.5;g.lineCap='round';g.beginPath();g.moveTo(pad,y0);g.lineTo(eye.x,eye.y);g.stroke();
+  g.fillStyle=css('--label');g.beginPath();g.arc(eye.x,eye.y,4.5,0,7);g.fill();
+  // target
+  if(c.H>0){const base=M(P(thT,0)),cut=M(P(thT,c.hid)),tp=M(top);g.lineWidth=6;
+    g.strokeStyle=css('--hidden');g.beginPath();g.moveTo(base.x,base.y);g.lineTo(cut.x,cut.y);g.stroke();
+    if(c.vis>0){g.strokeStyle=css('--visible');g.beginPath();g.moveTo(cut.x,cut.y);g.lineTo(tp.x,tp.y);g.stroke();
+      g.lineWidth=1;g.setLineDash([3,4]);g.strokeStyle=css('--label');g.globalAlpha=.6;g.beginPath();g.moveTo(eye.x,eye.y);g.lineTo(tp.x,tp.y);g.stroke();g.setLineDash([]);g.globalAlpha=1}
+    pill(g,'target '+fL(c.s),tp.x,Math.max(tp.y-16,16),null,'center')}
+  g.lineCap='butt';
+  pill(g,'observer '+fL(c.h),eye.x+8,Math.max(eye.y-16,16),null);
+  pill(g,'horizon '+fL(c.a.sH),hzS.x,Math.min(hzS.y+20,H-14),css('--accent'),'center');
+  pill(g,Math.abs(c.k)>1e-6?'solid: apparent surface R′ · dashed: real surface R':'surface R',W-10,H-16,null,'right');
+}
+
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>update(),120)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>update());
+new MutationObserver(()=>update()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(document.fonts)document.fonts.ready.then(()=>update());
+conv();update();
+</script>
+</body>
+</html>
