@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a111d">
+<title>Random Apps</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#0a111d;color:#f1f6ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 20% 0%,#192d40,transparent 65%);min-height:100vh}
+main{max-width:960px;margin:auto;padding:clamp(3rem,10vw,7rem) 1.5rem}
+h1{font-size:clamp(3rem,10vw,6rem);line-height:1;letter-spacing:-.075em;margin:0 0 2rem}
+ul{padding:0;margin:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
+a{display:grid;grid-template-columns:1fr auto;gap:.55rem 1rem;border:1px solid #334760;border-radius:1rem;padding:1.5rem;color:inherit;text-decoration:none;background:#101c2c}
+a:hover{background:#172a3e;border-color:#80e0c4}
+a:focus-visible{outline:2px solid #a5f3d8;outline-offset:4px}
+strong{font-size:1.45rem}p{grid-column:1/-1;margin:0;color:#b0c3d8;line-height:1.5}
+.arrow{color:#a5f3d8;font-size:1.4rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Random Apps</h1>
+<ul aria-label="Apps">
+<li><a href="./orrery.html"><strong>Orrery</strong><span class="arrow" aria-hidden="true">↗</span><p>Explore the solar system, fly to planets, and see their moons in motion.</p></a></li>
+</ul>
+</main>
+</body>
+</html>
