@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<title>Star Wobble · Parallax &amp; Aberration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: observatory console. 3D stage left, instrument panel right, three true-scale sky plates below. Deliberately single dark theme (it's space). */
+:root{
+  color-scheme: dark;
+  --bg:#05070d; --panel:#0b1019; --panel2:#101726; --line:#1c2638; --fg:#dde5f2; --muted:#8190a8; --dim:#56627a;
+  --plx:#5cc8ff; --abr:#ffb547; --tot:#c99bff; --vel:#7be38a; --sun:#ffd36b; --warn:#ff7a6b;
+  --f-ui:"IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-data:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.45;padding-inline:16px;padding-block:18px 40px}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px}
+@media (max-width:920px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;height:min(72vh,660px);min-height:380px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#02040a}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-140%);font:500 12px var(--f-ui);white-space:nowrap;color:var(--fg);text-shadow:0 0 4px #000,0 0 8px #000;letter-spacing:.02em}
+.lbl.small{font-size:11px;color:var(--muted);transform:translate(-50%,-50%)}
+.lbl.sun{color:var(--sun)} .lbl.vel{color:var(--vel)} .lbl.star{color:#fff;font-weight:600}
+.lbl.patch{color:var(--muted);font-size:11px;transform:translate(0,0)}
+.viewbar{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+.hint{position:absolute;left:10px;bottom:8px;right:10px;color:var(--dim);font-size:12px;pointer-events:none}
+.legend{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:3px;background:rgba(5,7,13,.7);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;pointer-events:none}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px}
+@media (max-width:560px){.legend{display:none}}
+aside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{margin:0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:var(--fg)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer;font-size:13px;font-weight:500}
+button:hover{border-color:#34435e}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--plx);outline-offset:1px}
+button.on{background:#17314a;border-color:var(--plx);color:#fff}
+button.primary{background:#1a3350;border-color:#2c5480}
+.viewbar button{background:rgba(11,16,25,.85);font-size:12px;padding:5px 9px}
+input[type=date],input[type=number],select{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px;min-width:0}
+input[type=number]{width:100%;font-family:var(--f-data)}
+input[type=range]{width:100%;accent-color:var(--plx)}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.datebig{font:500 14px var(--f-data);font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:12px;padding:5px 9px}
+.note{font-size:13px;color:var(--muted);margin:0}
+.err{color:var(--warn);font-size:12.5px;margin:0;min-height:0}
+.checks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.checks label{display:flex;gap:6px;align-items:center;cursor:pointer}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+dt{color:var(--muted)} dd{margin:0;font-family:var(--f-data);font-variant-numeric:tabular-nums;text-align:right;font-size:12.5px}
+dd.p{color:var(--plx)} dd.a{color:var(--abr)} dd.t{color:var(--tot)}
+.status{font-size:13.5px;padding:8px 10px;border-radius:7px;background:var(--panel2);border-left:3px solid var(--tot)}
+.plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:820px){.plates{grid-template-columns:minmax(0,1fr)}}
+.plate{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.plate h3{margin:0;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center}
+.plate h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.plate p{margin:0;font-size:12.5px;color:var(--muted)}
+.plate canvas{width:100%;aspect-ratio:1;max-width:100%;display:block}
+.explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:820px){.explain{grid-template-columns:minmax(0,1fr)}}
+.explain div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.explain h3{margin:0 0 6px;font-size:15px}
+.explain p{margin:0;font-size:13.5px;color:#b9c4d6;max-width:65ch}
+footer{color:var(--dim);font-size:12px;max-width:100ch}
+.fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+body{margin:0}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Star Wobble</h1>
+    <p>Earth's position around the Sun makes nearby stars shift (parallax). Earth's speed makes every star tilt toward the direction we're moving (aberration). Watch both play out over a year.</p>
+  </header>
+
+  <div class="app">
+    <div class="stage" id="stage">
+      <canvas id="c3d" tabindex="0" aria-label="3D model of Earth's orbit, the Sun and the selected star"></canvas>
+      <div class="labels" id="labels"></div>
+      <div class="viewbar">
+        <button id="vReset">Reset view</button>
+        <button id="vTop">Above ecliptic</button>
+        <button id="vEdge">Edge-on</button>
+        <button id="vRide">Ride with Earth</button>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--plx)"></i>Sun→Earth / parallax</span>
+        <span><i style="background:var(--vel)"></i>Earth's velocity</span>
+        <span><i style="background:var(--abr)"></i>Aberration</span>
+        <span><i style="background:var(--tot)"></i>Combined (what you'd see)</span>
+      </div>
+      <div class="hint">Drag to rotate · scroll or pinch to zoom · two-finger drag or right-drag to pan. Sizes and angles near the star are magnified; the plates below are true scale.</div>
+    </div>
+
+    <aside>
+      <section class="card" aria-labelledby="hTime">
+        <h2 id="hTime">Date (UTC)</h2>
+        <div class="row" style="justify-content:space-between">
+          <input type="date" id="date" min="1700-01-01" max="2299-12-31" aria-label="Date">
+          <span class="datebig" id="dateLbl"></span>
+        </div>
+        <label class="f" for="doy">Position in year <span id="doyLbl"></span>
+          <input type="range" id="doy" min="0" max="365" step="0.05" value="0">
+        </label>
+        <div class="row">
+          <button id="play" class="primary">Play</button>
+          <button id="playYear">Play one year</button>
+          <select id="speed" aria-label="Playback speed">
+            <option value="2">2 days / sec</option>
+            <option value="10">10 days / sec</option>
+            <option value="30" selected>1 month / sec</option>
+            <option value="91">1 season / sec</option>
+          </select>
+        </div>
+        <p class="err" id="dateErr" hidden></p>
+      </section>
+
+      <section class="card" aria-labelledby="hStar">
+        <h2 id="hStar">Star</h2>
+        <div class="chips" id="chips"></div>
+        <p class="note" id="starNote"></p>
+        <details>
+          <summary style="cursor:pointer;font-size:13px;color:var(--muted)">Custom star</summary>
+          <div class="grid3" style="margin-top:8px">
+            <label class="f" for="cLon">Ecl. longitude °<input type="number" id="cLon" min="0" max="360" step="0.1" value="270"></label>
+            <label class="f" for="cLat">Ecl. latitude °<input type="number" id="cLat" min="-90" max="90" step="0.1" value="45"></label>
+            <label class="f" for="cPlx">Parallax (mas)<input type="number" id="cPlx" min="0.1" max="1000" step="0.1" value="300"></label>
+          </div>
+          <div class="row" style="margin-top:8px"><button id="cApply">Use custom star</button></div>
+          <p class="err" id="cErr" hidden></p>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="hNow">
+        <h2 id="hNow">Right now</h2>
+        <dl>
+          <dt>Earth–Sun distance</dt><dd id="rDist"></dd>
+          <dt>Earth's orbital speed</dt><dd id="rSpeed"></dd>
+          <dt>Parallax shift</dt><dd class="p" id="rP"></dd>
+          <dt>Aberration shift</dt><dd class="a" id="rA"></dd>
+          <dt>Combined shift</dt><dd class="t" id="rT"></dd>
+          <dt>Aberration ÷ parallax</dt><dd id="rRatio"></dd>
+        </dl>
+        <div class="status" id="status"></div>
+        <div class="checks" role="group" aria-label="Show in 3D">
+          <label><input type="checkbox" id="sP" checked> Parallax</label>
+          <label><input type="checkbox" id="sA" checked> Aberration</label>
+          <label><input type="checkbox" id="sT" checked> Combined</label>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="plates">
+    <div class="plate"><h3><i style="background:var(--plx)"></i>Parallax only</h3><p id="pCap"></p><canvas id="kP"></canvas></div>
+    <div class="plate"><h3><i style="background:var(--abr)"></i>Aberration only</h3><p id="aCap"></p><canvas id="kA"></canvas></div>
+    <div class="plate"><h3><i style="background:var(--tot)"></i>Combined, as seen</h3><p id="tCap"></p><canvas id="kT"></canvas></div>
+  </div>
+
+  <div class="explain">
+    <div><h3 style="color:var(--plx)">Parallax: where we are</h3><p>Earth sits at a different point on its orbit each month, so we see a nearby star from a slightly different angle. The star always slides toward the Sun's side of the sky. Its size is 1 ÷ distance: the farther the star, the smaller the wobble.</p></div>
+    <div><h3 style="color:var(--abr)">Aberration: how fast we're moving</h3><p>Earth moves about 30 km/s. Starlight arriving at a moving telescope looks tilted toward the direction of travel, like rain slanting at a moving car. It's about 20.5″ for every star, no matter how far away.</p></div>
+    <div><h3 style="color:var(--tot)">Why they're easy to tell apart</h3><p>Both trace ellipses shaped by the star's ecliptic latitude: circles at the pole, lines on the ecliptic. But velocity leads position by a quarter orbit, so aberration peaks three months before parallax. That offset is how Bradley knew in 1728 that he'd found something new.</p></div>
+  </div>
+
+  <footer>Earth's barycentric position and velocity come from Astronomy Engine (VSOP87) in ecliptic J2000 coordinates; if it fails to load, a low-precision solar formula takes over. Offsets are exact vector sums (first order in v/c). Not modeled: proper motion, precession, nutation, the daily aberration from Earth's spin, and gravitational light bending. Plates use sky orientation: north up, east left.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const D2R = Math.PI/180, AS = D2R/3600;
+const EPS = 23.4392911*D2R, CE = Math.cos(EPS), SE = Math.sin(EPS);
+const C_AUD = 173.1446326846693;           // speed of light, AU/day
+const KMS = 149597870.7/86400;             // AU/day → km/s
+const AU_S = 10, STAR_D = 46, PATCH_R = 5;  // scene units
+const DAY = 86400000;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COL = { plx:0x5cc8ff, abr:0xffb547, tot:0xc99bff, vel:0x7be38a, sun:0xffd36b };
+const CSS = { plx:'#5cc8ff', abr:'#ffb547', tot:'#c99bff' };
+
+/* ---------- vectors ---------- */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const len=a=>Math.hypot(a[0],a[1],a[2]), norm=a=>mul(a,1/len(a));
+const eq2ecl=v=>[v[0], v[1]*CE+v[2]*SE, -v[1]*SE+v[2]*CE];
+const eclVec=(lon,lat)=>[Math.cos(lat*D2R)*Math.cos(lon*D2R), Math.cos(lat*D2R)*Math.sin(lon*D2R), Math.sin(lat*D2R)];
+const sexa=s=>{const p=s.trim().split(/\s+/).map(Number);const sg=/^-/.test(s.trim())?-1:1;return sg*(Math.abs(p[0])+(p[1]||0)/60+(p[2]||0)/3600);};
+
+/* ---------- stars ---------- */
+const PRESETS = [
+  {id:'proxima', name:'Proxima Centauri', ra:'14 29 42.95', dec:'-62 40 46.1', plx:768.07, note:'Nearest star to the Sun, 4.2 light-years. Biggest parallax of any star, still 27× smaller than aberration.'},
+  {id:'61cyg', name:'61 Cygni A', ra:'21 06 53.94', dec:'+38 44 57.9', plx:286.0, note:'First stellar parallax ever measured, by Friedrich Bessel in 1838.'},
+  {id:'gdra', name:'Gamma Draconis', ra:'17 56 36.37', dec:'+51 29 20.0', plx:21.1, note:'James Bradley watched this star in 1725–28 hoping to catch parallax. He found aberration instead, 1,000× larger.'},
+  {id:'sirius', name:'Sirius', ra:'06 45 08.92', dec:'-16 42 58.0', plx:379.21, note:'Brightest star in the night sky, 8.6 light-years away, about 40° south of the ecliptic.'},
+  {id:'pole', name:'Test star at ecliptic pole', lon:0, lat:90, plx:500, note:'Hypothetical star straight above Earth’s orbit. Both effects trace perfect circles, 90° out of step.'},
+  {id:'ecl', name:'Test star on the ecliptic', lon:0, lat:0, plx:500, note:'Hypothetical star in the plane of Earth’s orbit. Both ellipses collapse into back-and-forth lines.'}
+];
+function makeStar(o){
+  let u, lon, lat;
+  if (o.ra){ const ra=sexa(o.ra)*15, de=sexa(o.dec); u = eq2ecl(eclVec(ra,de)); lat=Math.asin(u[2])/D2R; lon=(Math.atan2(u[1],u[0])/D2R+360)%360; }
+  else { lon=o.lon; lat=o.lat; u=eclVec(lon,lat); }
+  const L=lon*D2R, B=lat*D2R;
+  const e=[-Math.sin(L), Math.cos(L), 0];                        // east (increasing ecliptic longitude)
+  const n=[-Math.sin(B)*Math.cos(L), -Math.sin(B)*Math.sin(L), Math.cos(B)]; // north (increasing latitude)
+  const dAU = 206264.806247/(o.plx/1000);
+  return {...o, u, e, n, lon, lat, dAU, ly: 3.261563777/(o.plx/1000)};
+}
+
+/* ---------- ephemeris ---------- */
+const AE = window.Astronomy;
+let usingAE = !!AE;
+const jd = t => t/DAY + 2440587.5;
+function analytic(t){
+  const n=jd(t)-2451545, g=(357.529+0.98560028*n)*D2R, q=280.459+0.98564736*n;
+  const lam=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*D2R + Math.PI;
+  const R=1.00014-0.01671*Math.cos(g)-0.00014*Math.cos(2*g);
+  return [R*Math.cos(lam), R*Math.sin(lam), 0];
+}
+function earth(t){ // ecliptic J2000; h = heliocentric pos (AU), b = barycentric pos, v = barycentric vel (AU/day)
+  if (usingAE){
+    try{
+      const d=new Date(t), h=AE.HelioVector(AE.Body.Earth,d), s=AE.BaryState(AE.Body.Earth,d);
+      return {h:eq2ecl([h.x,h.y,h.z]), b:eq2ecl([s.x,s.y,s.z]), v:eq2ecl([s.vx,s.vy,s.vz])};
+    }catch(err){ usingAE=false; }
+  }
+  const p=analytic(t), p2=analytic(t+DAY/2), p1=analytic(t-DAY/2);
+  return {h:p, b:p, v:sub(p2,p1)};
+}
+function offsets(star,E){
+  const g = norm(sub(mul(star.u,star.dAU), E.b));   // geometric direction from Earth
+  const beta = mul(E.v, 1/C_AUD);
+  const ab = norm(add(star.u, beta)), tot = norm(add(g, beta));
+  const pr = w => { const d=sub(w,star.u); return [dot(d,star.e)/AS, dot(d,star.n)/AS]; };
+  return {p:pr(g), a:pr(ab), t:pr(tot)};
+}
+
+/* ---------- state ---------- */
+const S = { t: Date.UTC(2026,8,29), star: makeStar(PRESETS[0]), starId:'proxima', playing:false, stopAt:null, speed:30,
+            year:null, tracks:null, show:{p:true,a:true,t:true}, ride:false };
+const yearStart = y => Date.UTC(y,0,1);
+const yearLen = y => (Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/DAY;
+
+function computeTracks(){
+  const y=new Date(S.t).getUTCFullYear(), N=yearLen(y), t0=yearStart(y);
+  const P=[],A=[],T=[],H=[],months=[];
+  for(let i=0;i<=N;i++){
+    const t=t0+i*DAY, E=earth(t), o=offsets(S.star,E);
+    P.push(o.p);A.push(o.a);T.push(o.t);H.push(E.h);
+  }
+  for(let m=0;m<12;m++) months.push(Math.round((Date.UTC(y,m,1)-t0)/DAY));
+  S.year=y; S.tracks={P,A,T,H,months,N,t0};
+}
+
+/* ---------- formatting ---------- */
+const fmtArc = x => { const a=Math.abs(x); return a<1 ? (x*1000).toFixed(a<0.01?2:1)+' mas' : x.toFixed(2)+'″'; };
+const niceCeil = x => { if(!(x>0)) return 1; const k=Math.pow(10,Math.floor(Math.log10(x))); for(const m of [1,1.5,2,2.5,3,4,5,6,8,10]) if(m*k>=x) return m*k; return 10*k; };
+const dirWord = v => { const ang=(Math.atan2(v[1],-v[0])/D2R+360)%360; // screen angle with east left
+  return ['W','NW','N','NE','E','SE','S','SW'][Math.round(((90-ang+360+180)%360)/45)%8]; };
+function compass(v){ // v=[east, north]
+  const a=(Math.atan2(v[0],v[1])/D2R+360)%360; return ['N','NE','E','SE','S','SW','W','NW'][Math.round(a/45)%8]; }
+
+/* ---------- 2D plates ---------- */
+const plates = [{c:$('kP'),k:'P',col:CSS.plx},{c:$('kA'),k:'A',col:CSS.abr},{c:$('kT'),k:'T',col:CSS.tot}];
+function drawPlate(pl, cur){
+  const cv=pl.c, dpr=Math.min(devicePixelRatio||1,2), w=cv.clientWidth; if(!w) return;
+  if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(w*dpr);}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,w);
+  const tr=S.tracks[pl.k]; let mx=0; for(const p of tr) mx=Math.max(mx,Math.abs(p[0]),Math.abs(p[1]));
+  const R=niceCeil(mx*1.08), pad=26, half=(w-2*pad)/2, cx=w/2, cy=w/2, s=half/R;
+  const X=v=>cx - v[0]*s, Y=v=>cy - v[1]*s;   // east to the left, north up
+  g.fillStyle='#070b13'; g.fillRect(pad,pad,2*half,2*half);
+  g.strokeStyle='#1c2638'; g.lineWidth=1;
+  for(let i=-2;i<=2;i++){ const q=i*half/2; g.beginPath();g.moveTo(cx+q,pad);g.lineTo(cx+q,pad+2*half);g.stroke(); g.beginPath();g.moveTo(pad,cy+q);g.lineTo(pad+2*half,cy+q);g.stroke(); }
+  g.strokeStyle='#2c3a52'; g.beginPath();g.moveTo(cx,pad);g.lineTo(cx,pad+2*half);g.moveTo(pad,cy);g.lineTo(pad+2*half,cy);g.stroke();
+  g.font='500 11px "IBM Plex Sans Condensed", sans-serif'; g.fillStyle='#8190a8'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText('N',cx,pad-11); g.fillText('S',cx,pad+2*half+11); g.fillText('E',pad-11,cy); g.fillText('W',pad+2*half+11,cy);
+  g.font='11px "IBM Plex Mono", monospace'; g.textAlign='left'; g.textBaseline='top'; g.fillStyle='#56627a';
+  g.fillText('gridline = '+fmtArc(R/2), pad+5, pad+4);
+  // track
+  g.strokeStyle=pl.col; g.globalAlpha=.55; g.lineWidth=1.6; g.beginPath();
+  tr.forEach((p,i)=>i?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p))); g.stroke(); g.globalAlpha=1;
+  // month ticks
+  g.font='500 10.5px "IBM Plex Sans Condensed", sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  S.tracks.months.forEach((ix,m)=>{ const p=tr[ix]; g.fillStyle=pl.col; g.beginPath(); g.arc(X(p),Y(p),2.2,0,7); g.fill();
+    if(m%3===0){ const dx=X(p)-cx, dy=Y(p)-cy, d=Math.hypot(dx,dy)||1; g.fillStyle='#b9c4d6'; g.fillText(MONTHS[m], X(p)+dx/d*14, Y(p)+dy/d*11); } });
+  // current
+  const px=X(cur), py=Y(cur);
+  g.strokeStyle=pl.col; g.lineWidth=1.2; g.setLineDash([3,3]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(px,py); g.stroke(); g.setLineDash([]);
+  g.fillStyle='#fff'; g.beginPath(); g.arc(cx,cy,2,0,7); g.fill();
+  const grd=g.createRadialGradient(px,py,0,px,py,12); grd.addColorStop(0,pl.col); grd.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=grd; g.beginPath(); g.arc(px,py,12,0,7); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(px,py,3.4,0,7); g.fill();
+}
+
+/* ---------- 3D ---------- */
+const G = {};
+const toS = v => new THREE.Vector3(v[0], v[2], -v[1]); // ecliptic (x,y,z) → scene (x, up=z, -y)
+const labels = [];
+function addLabel(text, cls, fn){ const el=document.createElement('div'); el.className='lbl '+(cls||''); el.textContent=text; $('labels').appendChild(el); const L={el,fn}; labels.push(L); return L; }
+
+function glowTex(color){
+  const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  const r=g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0,color); r.addColorStop(.25,color.replace('1)','.35)')); r.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=r; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c);
+}
+function lineObj(color, opacity=1, dashed=false){
+  const geo=new THREE.BufferGeometry();
+  const mat= dashed ? new THREE.LineDashedMaterial({color,transparent:true,opacity,dashSize:.6,gapSize:.4})
+                    : new THREE.LineBasicMaterial({color,transparent:true,opacity});
+  const l=new THREE.Line(geo,mat); l.frustumCulled=false; return l;
+}
+function setLine(l, pts){ l.geometry.setFromPoints(pts); if(l.material.isLineDashedMaterial) l.computeLineDistances(); }
+
+function init3D(){
+  const canvas=$('c3d');
+  if(!window.THREE || !THREE.OrbitControls){ $('stage').insertAdjacentHTML('beforeend','<div class="fallback">The 3D view could not load (Three.js blocked). The true-scale sky plates below still work.</div>'); return false; }
+  let renderer; try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true}); }catch(e){ $('stage').insertAdjacentHTML('beforeend','<div class="fallback">WebGL is unavailable on this device. The sky plates below still work.</div>'); return false; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); G.r=renderer;
+  const scene=new THREE.Scene(); G.scene=scene; scene.background=new THREE.Color(0x02040a);
+  const cam=new THREE.PerspectiveCamera(42,1,.05,3000); G.cam=cam;
+  const ctl=new THREE.OrbitControls(cam,canvas); G.ctl=ctl;
+  ctl.enableDamping=true; ctl.dampingFactor=.08; ctl.minDistance=2; ctl.maxDistance=260; ctl.screenSpacePanning=true;
+  ctl.touches={ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_PAN};
+
+  // background stars
+  { const n=2500,p=new Float32Array(n*3); let s=11; const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+    for(let i=0;i<n;i++){const u=rnd()*2-1,th=rnd()*6.2832,r=Math.sqrt(1-u*u);p.set([r*Math.cos(th)*900,u*900,r*Math.sin(th)*900],i*3);}
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x9aa6c0,size:1.1,sizeAttenuation:false,transparent:true,opacity:.6}))); }
+
+  // Sun
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.1,40,24), new THREE.MeshBasicMaterial({color:COL.sun})));
+  { const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,211,107,1)'),blending:THREE.AdditiveBlending,depthWrite:false})); sp.scale.set(7,7,1); scene.add(sp); }
+  scene.add(new THREE.PointLight(0xffffff,1.6,0,0)); scene.add(new THREE.AmbientLight(0x51607f,.35));
+  addLabel('Sun','sun',()=>new THREE.Vector3(0,1.4,0));
+
+  // ecliptic disc + orbit
+  { const d=new THREE.Mesh(new THREE.CircleGeometry(AU_S*1.32,120),new THREE.MeshBasicMaterial({color:0x4a6aa0,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false})); d.rotation.x=-Math.PI/2; scene.add(d);
+    const ring=lineObj(0x2d3c58,.9); const pts=[]; for(let i=0;i<=120;i++){const a=i/120*6.2832; pts.push(new THREE.Vector3(Math.cos(a)*AU_S*1.32,0,Math.sin(a)*AU_S*1.32));} setLine(ring,pts); scene.add(ring); }
+  G.orbit=lineObj(0x6f86b0,.8); scene.add(G.orbit);
+  // vernal equinox direction
+  { const a=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(AU_S*1.32,0,0),2.2,0x6f86b0,.5,.3); scene.add(a);
+    addLabel('♈ equinox direction','small',()=>new THREE.Vector3(AU_S*1.32+3.6,0,0)); }
+  // month labels
+  G.monthLbl = MONTHS.map((m,i)=>addLabel(m,'small',()=>G.monthPos? G.monthPos[i]:null));
+
+  // Earth
+  const eg=new THREE.Group(); scene.add(eg); G.earth=eg;
+  eg.add(new THREE.Mesh(new THREE.SphereGeometry(.5,40,24),new THREE.MeshStandardMaterial({color:0x3f7fd0,roughness:.9,metalness:0,emissive:0x0a1a33})));
+  { const ax=toS(eq2ecl([0,0,1])).normalize(); const l=lineObj(0xdde5f2,.8); setLine(l,[ax.clone().multiplyScalar(-.95),ax.clone().multiplyScalar(.95)]); eg.add(l); }
+  addLabel('Earth','',()=>G.earth.position.clone().add(new THREE.Vector3(0,.7,0)));
+
+  G.posVec=lineObj(COL.plx,.9,true); scene.add(G.posVec);
+  G.vel=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),3.4,COL.vel,.7,.4); scene.add(G.vel);
+  G.velLbl=addLabel('direction of motion','vel',()=>G.velTip);
+
+  // star
+  G.star=new THREE.Group(); scene.add(G.star);
+  G.star.add(new THREE.Mesh(new THREE.SphereGeometry(.28,24,16),new THREE.MeshBasicMaterial({color:0xffffff})));
+  { const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(210,225,255,1)'),blending:THREE.AdditiveBlending,depthWrite:false})); sp.scale.set(2.6,2.6,1); G.star.add(sp); }
+  G.starLbl=addLabel('','star',()=>G.starPos? G.starPos.clone().add(new THREE.Vector3(0,.9,0)):null);
+  G.refLine=lineObj(0x56627a,.7,true); scene.add(G.refLine);
+  G.sight=lineObj(0xffffff,.75); scene.add(G.sight);
+  // sky patch at star
+  G.patch=new THREE.Group(); scene.add(G.patch);
+  G.frame=lineObj(0x33415c,.9); G.cross=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x26324a})); G.patch.add(G.frame,G.cross);
+  G.tr={P:lineObj(COL.plx,.9),A:lineObj(COL.abr,.9),T:lineObj(COL.tot,1)}; Object.values(G.tr).forEach(l=>G.patch.add(l));
+  const dotM=c=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.2,16,10),new THREE.MeshBasicMaterial({color:c})); G.patch.add(m); return m;};
+  G.dot={P:dotM(COL.plx),A:dotM(COL.abr),T:dotM(COL.tot)};
+  G.patchLbl=addLabel('','patch',()=>G.patchCorner);
+
+  new ResizeObserver(resize).observe($('stage')); resize();
+  return true;
+}
+function resize(){ if(!G.r) return; const el=$('stage'), w=el.clientWidth, h=el.clientHeight; G.r.setSize(w,h,false); G.cam.aspect=w/h; G.cam.updateProjectionMatrix(); }
+
+function buildStar3D(){
+  if(!G.r) return;
+  const st=S.star, u=toS(st.u), e=toS(st.e), n=toS(st.n);
+  G.starPos=u.clone().multiplyScalar(STAR_D); G.star.position.copy(G.starPos);
+  G.eS=e; G.nS=n;
+  G.starLbl.el.textContent=st.name;
+  setLine(G.refLine,[new THREE.Vector3(),G.starPos]);
+  const c=G.starPos, f=PATCH_R*1.15, P=(a,b)=>c.clone().addScaledVector(e,a).addScaledVector(n,b);
+  setLine(G.frame,[P(-f,-f),P(f,-f),P(f,f),P(-f,f),P(-f,-f)]);
+  G.cross.geometry.setFromPoints([P(-f,0),P(f,0),P(0,-f),P(0,f)]);
+  G.patchCorner=P(f,f);
+  buildPatchTracks();
+}
+function patchScale(){
+  let mx=0; const T=S.tracks;
+  [['p','P'],['a','A'],['t','T']].forEach(([s,k])=>{ if(S.show[s]) for(const p of T[k]) mx=Math.max(mx,Math.abs(p[0]),Math.abs(p[1])); });
+  const R=niceCeil(mx*1.02||1); return {R,k:PATCH_R/R};
+}
+function patchPt(v){ // east is +e in space; the plate mirrors to sky view, the 3D patch uses true geometry
+  return G.starPos.clone().addScaledVector(G.eS,v[0]*G.pk).addScaledVector(G.nS,v[1]*G.pk);
+}
+function buildPatchTracks(){
+  if(!G.r) return;
+  const {R,k}=patchScale(); G.pk=k;
+  G.patchLbl.el.textContent='sky patch around star · edge = ±'+fmtArc(R*1.15)+' (magnified)';
+  [['p','P'],['a','A'],['t','T']].forEach(([s,K])=>{ G.tr[K].visible=S.show[s]; G.dot[K].visible=S.show[s]; if(S.show[s]) setLine(G.tr[K],S.tracks[K].map(patchPt)); });
+  // orbit & month positions for this year
+  setLine(G.orbit,S.tracks.H.map(h=>toS(h).multiplyScalar(AU_S)));
+  G.monthPos=S.tracks.months.map(ix=>toS(S.tracks.H[ix]).multiplyScalar(AU_S*1.16));
+}
+
+/* ---------- views ---------- */
+function view(kind){
+  if(!G.r) return; S.ride = kind==='ride'; $('vRide').classList.toggle('on',S.ride);
+  const tgt = G.starPos.clone().multiplyScalar(.42);
+  let dir, dist=92;
+  if(kind==='top'){ dir=new THREE.Vector3(0.001,1,0.001); dist=100; }
+  else if(kind==='edge'){ dir=new THREE.Vector3(0.35,0.02,1); dist=100; }
+  else if(kind==='ride'){ G.ctl.target.copy(G.earth.position); G.cam.position.copy(G.earth.position).add(new THREE.Vector3(6,5,9)); G.lastEarth=G.earth.position.clone(); return; }
+  else { dir=new THREE.Vector3(1,.75,1.25); }
+  // oblique: look across the orbit toward the star
+  if(kind==='reset'){ const away=G.starPos.clone().setY(0).normalize().multiplyScalar(-1); dir=away.add(new THREE.Vector3(0,.8,0)).add(new THREE.Vector3(-away.z,0,away.x).multiplyScalar(.6)); }
+  G.ctl.target.copy(tgt); G.cam.position.copy(tgt).add(dir.normalize().multiplyScalar(dist)); G.ctl.update();
+}
+
+/* ---------- UI ---------- */
+function isoDate(t){ return new Date(t).toISOString().slice(0,10); }
+function syncTimeUI(){
+  const d=new Date(S.t);
+  $('date').value=isoDate(S.t);
+  $('dateLbl').textContent=d.toUTCString().slice(0,16)+' '+d.toISOString().slice(11,16);
+  const T=S.tracks; $('doy').max=T.N; $('doy').value=((S.t-T.t0)/DAY).toFixed(2);
+  $('doyLbl').textContent='· day '+Math.floor((S.t-T.t0)/DAY+1)+' of '+T.N;
+}
+function setTime(t){
+  const y=new Date(t).getUTCFullYear();
+  if(y<1700||y>2299){ S.playing=false; $('play').textContent='Play'; showErr('dateErr','Dates run from 1700 to 2299, where the ephemeris is reliable.'); return; }
+  S.t=t; if(y!==S.year){ computeTracks(); buildPatchTracks(); drawAllPlates(); }
+}
+function showErr(id,msg){ const e=$(id); e.textContent=msg; e.hidden=!msg; }
+
+function renderChips(){
+  const box=$('chips'); box.innerHTML='';
+  PRESETS.forEach(p=>{ const b=document.createElement('button'); b.textContent=p.name.replace('Test star ','★ '); b.className=S.starId===p.id?'on':''; b.onclick=()=>selectStar(p); box.appendChild(b); });
+}
+function selectStar(p){
+  S.star=makeStar(p); S.starId=p.id; renderChips(); computeTracks(); buildStar3D(); updateStarNote(); drawAllPlates();
+}
+function updateStarNote(){
+  const s=S.star;
+  $('starNote').innerHTML = (s.note?s.note+' ':'')+'<br><span style="font-family:var(--f-data);font-size:12px;color:var(--dim)">λ '+s.lon.toFixed(1)+'°  β '+(s.lat>=0?'+':'')+s.lat.toFixed(1)+'°  ·  π '+s.plx+' mas  ·  '+(s.ly<100?s.ly.toFixed(1):Math.round(s.ly))+' ly</span>';
+  const sb=Math.abs(Math.sin(s.lat*D2R)), P=s.plx/1000, K=20.4955;
+  $('pCap').textContent='Ellipse '+fmtArc(P)+' × '+fmtArc(P*sb)+'. Always pushed toward the Sun.';
+  $('aCap').textContent='Ellipse ≈ '+fmtArc(K)+' × '+fmtArc(K*sb)+'. Always pushed toward where Earth is heading.';
+  $('tCap').textContent='The sum. Aberration dominates; parallax is the '+ (P/K<0.05?'tiny ':'')+'ripple on top.';
+  let shape; if(sb>0.97) shape='circles'; else if(sb<0.04) shape='straight back-and-forth lines'; else shape='ellipses flattened to '+Math.round(sb*100)+'% (from sin β)';
+  $('status').innerHTML='At ecliptic latitude '+s.lat.toFixed(1)+'°, both effects trace <b>'+shape+'</b>. Aberration is '+Math.round(K/P).toLocaleString()+'× bigger and runs three months ahead.';
+}
+function drawAllPlates(){ const E=earth(S.t), o=offsets(S.star,E); plates.forEach(pl=>drawPlate(pl,o[pl.k.toLowerCase()])); }
+
+/* ---------- frame ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000); last=now;
+  if(S.playing){
+    let nt=S.t+dt*S.speed*DAY;
+    if(S.stopAt!==null && nt>=S.stopAt){ nt=S.stopAt; S.playing=false; S.stopAt=null; $('play').textContent='Play'; }
+    setTime(nt);
+  }
+  const E=earth(S.t), o=offsets(S.star,E);
+  // readouts
+  const r=len(E.h), v=len(E.v)*KMS, mag=w=>Math.hypot(w[0],w[1]);
+  $('rDist').textContent=r.toFixed(5)+' AU';
+  $('rSpeed').textContent=v.toFixed(2)+' km/s';
+  $('rP').textContent=fmtArc(mag(o.p))+' '+compass(o.p);
+  $('rA').textContent=fmtArc(mag(o.a))+' '+compass(o.a);
+  $('rT').textContent=fmtArc(mag(o.t))+' '+compass(o.t);
+  $('rRatio').textContent=(mag(o.p)>1e-9? (mag(o.a)/mag(o.p)).toFixed(1)+'×' : '—');
+  syncTimeUI();
+  plates.forEach(pl=>drawPlate(pl,o[pl.k.toLowerCase()]));
+  if(G.r){
+    const ep=toS(E.h).multiplyScalar(AU_S);
+    if(S.ride && G.lastEarth){ const d=ep.clone().sub(G.lastEarth); G.cam.position.add(d); G.ctl.target.add(d); }
+    G.lastEarth=ep.clone(); G.earth.position.copy(ep);
+    setLine(G.posVec,[new THREE.Vector3(),ep]);
+    const vd=toS(E.v).normalize(); G.vel.position.copy(ep); G.vel.setDirection(vd); G.velTip=ep.clone().addScaledVector(vd,4.2);
+    ['P','A','T'].forEach(K=>G.dot[K].position.copy(patchPt(o[K.toLowerCase()])));
+    // sightline: Earth → where the star appears (combined if shown, else whichever is on, else true position)
+    const aim = S.show.t? G.dot.T.position : S.show.a? G.dot.A.position : S.show.p? G.dot.P.position : G.starPos;
+    setLine(G.sight,[ep,aim]);
+    G.ctl.update(); G.r.render(G.scene,G.cam);
+    const W=$('stage').clientWidth,H=$('stage').clientHeight;
+    for(const L of labels){ const p=L.fn(); if(!p){L.el.hidden=true;continue;} const q=p.clone().project(G.cam);
+      if(q.z>1||q.z<-1){L.el.hidden=true;continue;} L.el.hidden=false; L.el.style.left=((q.x+1)/2*W)+'px'; L.el.style.top=((1-q.y)/2*H)+'px'; }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- wire up ---------- */
+$('date').addEventListener('change',e=>{
+  const v=e.target.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){ showErr('dateErr','Enter a full date, like 2026-09-29.'); return; }
+  const t=Date.parse(v+'T00:00:00Z'); const y=+v.slice(0,4);
+  if(isNaN(t)||y<1700||y>2299){ showErr('dateErr','Pick a date between 1700 and 2299.'); return; }
+  showErr('dateErr',''); setTime(t);
+});
+$('doy').addEventListener('input',e=>{ setTime(S.tracks.t0+parseFloat(e.target.value)*DAY); });
+$('play').onclick=()=>{ S.playing=!S.playing; S.stopAt=null; $('play').textContent=S.playing?'Pause':'Play'; };
+$('playYear').onclick=()=>{ S.stopAt=S.t+365.25*DAY; S.playing=true; $('play').textContent='Pause'; };
+$('speed').onchange=e=>{ S.speed=+e.target.value; };
+['p','a','t'].forEach(k=>$('s'+k.toUpperCase()).addEventListener('change',e=>{ S.show[k]=e.target.checked; buildPatchTracks(); }));
+$('vReset').onclick=()=>view('reset'); $('vTop').onclick=()=>view('top'); $('vEdge').onclick=()=>view('edge'); $('vRide').onclick=()=>view('ride');
+$('cApply').onclick=()=>{
+  const lon=parseFloat($('cLon').value), lat=parseFloat($('cLat').value), plx=parseFloat($('cPlx').value);
+  if(!(lon>=0&&lon<=360)) return showErr('cErr','Longitude must be 0 to 360°.');
+  if(!(lat>=-90&&lat<=90)) return showErr('cErr','Latitude must be −90 to +90°.');
+  if(!(plx>=0.1&&plx<=1000)) return showErr('cErr','Parallax must be 0.1 to 1000 mas (nearest real star is 768 mas).');
+  showErr('cErr',''); selectStar({id:'custom',name:'Custom star',lon,lat,plx,note:''});
+};
+window.addEventListener('resize',drawAllPlates);
+
+computeTracks(); renderChips(); updateStarNote();
+if(init3D()){ buildStar3D(); view('reset'); }
+if(!usingAE) $('dateErr').hidden=false, $('dateErr').textContent='Precise ephemeris didn’t load, using a simpler solar formula (good to a few arcseconds of Earth’s direction).';
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
